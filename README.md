@@ -1,5 +1,7 @@
 # @blue-stellar/core
 
+> **Live Demo**: [https://blue.izuaba.xyz/](https://blue.izuaba.xyz/)
+
 Core primitives for the Blue Stellar SDK on Stellar & Soroban.
 
 ## Features
