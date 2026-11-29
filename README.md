@@ -1,0 +1,30 @@
+# @blue-stellar/core
+
+Core primitives for the Blue Stellar SDK on Stellar & Soroban.
+
+## Features
+
+- **Unified Connector Interface**: Pluggable wallet interface (`BlueConnector`) with built-in adapter for `@creit.tech/stellar-wallets-kit`.
+- **Automatic Trustline Pre-flight**: Checks asset trustlines and base reserves (`0.5 XLM`), auto-prepending `changeTrust` operations when missing.
+- **Gasless Fee-Bumps**: Native Stellar fee-bump sponsorship support via sponsor endpoint or custom signer callback.
+- **Human-Readable Simulation Parser**: Decodes Soroban diagnostic events and operations into structured balance diffs.
+- **Typed Error Taxonomy**: Deterministic error classes for wallet rejection, simulation failure, missing reserves, and sponsorship errors.
+
+## Installation
+
+```bash
+npm install @blue-stellar/core @stellar/stellar-sdk
+```
+
+## Quick Start
+
+```typescript
+import { BlueClient, MockConnector } from '@blue-stellar/core';
+
+const client = new BlueClient({
+  rpcUrl: 'https://soroban-testnet.stellar.org',
+  connectors: [new MockConnector()],
+});
+
+await client.connect();
+```

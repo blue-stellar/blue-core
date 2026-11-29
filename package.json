@@ -1,0 +1,60 @@
+{
+  "name": "@blue-stellar/core",
+  "version": "0.1.0",
+  "description": "Framework-agnostic client, wallet adapters, fee-bumps, trustlines, and XDR simulation parser for Stellar & Soroban.",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": [
+    "stellar",
+    "soroban",
+    "sdk",
+    "wallet",
+    "passkey",
+    "webauthn",
+    "feebump",
+    "trustline",
+    "xdr"
+  ],
+  "author": "Blue Stellar Team",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/blue-stellar/blue-core.git"
+  },
+  "bugs": {
+    "url": "https://github.com/blue-stellar/blue-core/issues"
+  },
+  "homepage": "https://github.com/blue-stellar/blue-core#readme",
+  "dependencies": {
+    "@creit.tech/stellar-wallets-kit": "^2.8.0",
+    "@stellar/stellar-sdk": "^17.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.1",
+    "tsup": "^8.3.5",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.8"
+  }
+}
