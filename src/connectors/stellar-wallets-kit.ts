@@ -21,7 +21,7 @@ export class StellarWalletsKitAdapter extends BaseBlueConnector {
 
   private network: KitNetworks;
   private selectedWalletId?: string;
-  private modules: any[];
+  private modules?: any[];
   private connectedAddress?: string;
   private initialized = false;
   private unsubscribeEvents?: () => void;
@@ -32,18 +32,19 @@ export class StellarWalletsKitAdapter extends BaseBlueConnector {
     this.name = options.name ?? 'Stellar Wallets';
     this.network = options.network ?? KitNetworks.TESTNET;
     this.selectedWalletId = options.selectedWalletId;
-    this.modules = options.modules ?? [];
+    this.modules = options.modules;
   }
 
-  private ensureInitialized(): void {
+  private async ensureInitialized(): Promise<void> {
     if (this.initialized) return;
     if (typeof window === 'undefined') {
       return;
     }
 
     try {
+      const modules = this.modules ?? (await import('@creit.tech/stellar-wallets-kit/modules/utils')).defaultModules();
       StellarWalletsKit.init({
-        modules: this.modules,
+        modules,
         selectedWalletId: this.selectedWalletId,
         network: this.network,
       });
@@ -68,6 +69,7 @@ export class StellarWalletsKitAdapter extends BaseBlueConnector {
       this.initialized = true;
     } catch (err) {
       console.warn('Failed to initialize StellarWalletsKit:', err);
+      throw new BlueError(`Failed to initialize Stellar Wallets Kit: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 
@@ -76,7 +78,7 @@ export class StellarWalletsKitAdapter extends BaseBlueConnector {
       throw new BlueError('StellarWalletsKit cannot connect in a server-side environment (window is undefined).');
     }
 
-    this.ensureInitialized();
+    await this.ensureInitialized();
 
     try {
       let address: string | undefined;
@@ -140,7 +142,7 @@ export class StellarWalletsKitAdapter extends BaseBlueConnector {
     if (typeof window === 'undefined') {
       throw new BlueError('Window is undefined.');
     }
-    this.ensureInitialized();
+    await this.ensureInitialized();
     const res = await StellarWalletsKit.getAddress();
     this.connectedAddress = res.address;
     return res.address;
@@ -150,7 +152,7 @@ export class StellarWalletsKitAdapter extends BaseBlueConnector {
     if (typeof window === 'undefined') {
       throw new BlueError('Window is undefined.');
     }
-    this.ensureInitialized();
+    await this.ensureInitialized();
     try {
       const res = await StellarWalletsKit.signTransaction(xdr, {
         networkPassphrase: opts?.networkPassphrase,
@@ -169,7 +171,7 @@ export class StellarWalletsKitAdapter extends BaseBlueConnector {
     if (typeof window === 'undefined') {
       throw new BlueError('Window is undefined.');
     }
-    this.ensureInitialized();
+    await this.ensureInitialized();
     try {
       const res = await StellarWalletsKit.signAuthEntry(entryXdr, {
         networkPassphrase: opts?.networkPassphrase,
