@@ -1,5 +1,8 @@
 # @blue-stellar/core
 
+[![npm version](https://img.shields.io/npm/v/@blue-stellar/core.svg?style=flat-square&color=0052FF)](https://www.npmjs.com/package/@blue-stellar/core)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](https://opensource.org/licenses/MIT)
+
 > **Live Demo**: [https://blue.izuaba.xyz/](https://blue.izuaba.xyz/)
 
 Core primitives for the Blue Stellar SDK on Stellar & Soroban.
