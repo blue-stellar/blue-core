@@ -25,11 +25,11 @@ No sibling checkout is needed for normal work. If you are changing a dependency 
 
 ## Pull request workflow
 
-1. Fork the repository and create a focused branch from `main` (for example, `fix/connector-error` or `docs/quick-start`).
+1. Fork the repository and create a focused branch from `dev` (for example, `fix/connector-error` or `docs/quick-start`).
 2. Make the smallest coherent change and add or update tests for behavior changes.
 3. Run the relevant checks above. Include the commands and results in your pull request.
 4. Update the README or API documentation when behavior or public APIs change.
-5. Open a pull request against `main`. Explain the motivation, implementation, compatibility impact, and any related issues.
+5. Open a pull request against `dev`. Explain the motivation, implementation, compatibility impact, and any related issues.
 6. Respond to review feedback and keep the pull request focused. Maintainers will merge after review and required CI checks pass.
 
 ## Style and compatibility

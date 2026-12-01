@@ -5,22 +5,18 @@ This checklist complements the files in this repository. It records the setup ma
 ## Current public setup
 
 - Repository visibility: public.
-- Default branch: `main`.
+- Default branch: `dev`.
 - Issues: enabled.
 - Private vulnerability reporting: enabled.
 - Dependabot alerts and security updates: enabled.
 - Dependabot version update schedule: defined in `.github/dependabot.yml`.
-- Branch protection: this document recommends rules for `main`; a ruleset has not been applied.
+- Branch policy: CI rejects pull requests not based on `dev`; GitHub branch protection blocks merges into `main`.
 
-## Protect `main`
+## Branch policy
 
-Create a branch ruleset for `main` in the repository settings:
+The `dev` branch is the contribution and integration branch. Pull requests must target `dev`, and CI rejects other base branches. Protect `dev` by requiring the repository CI check before merge and disallowing force pushes and deletion.
 
-- Require pull requests before merging; do not use `main` for routine direct commits.
-- Require the `CI / build-and-test` CI check to pass before merge. GitHub displays the exact check name after a workflow run; select the check produced by `.github/workflows/ci.yml`.
-- Require conversation resolution and prevent branch deletion or force pushes.
-- Require one approving review when another maintainer is available. For a one-maintainer project, do not require an approval that no one can provide; retain required CI and review each change before merging.
-- Keep bypass access limited to maintainers for urgent fixes.
+The `main` branch is protected by a required pull request and the `validate-target-branch` CI check. That check fails unless the pull request base is `dev`, so regular pull requests cannot merge into `main`. Maintainers may bypass the rule for release promotion or emergency fixes.
 
 ## Actions and release secrets
 

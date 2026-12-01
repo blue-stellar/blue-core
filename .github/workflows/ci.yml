@@ -2,12 +2,29 @@ name: CI
 
 on:
   push:
-    branches: [main, master, dev]
+    branches: [dev]
   pull_request:
-    branches: [main, master, dev]
+
+permissions:
+  contents: read
 
 jobs:
+  validate-target-branch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require pull requests to target dev
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_BRANCH: ${{ github.base_ref }}
+        run: |
+          if [[ "$EVENT_NAME" == "pull_request" && "$BASE_BRANCH" != "dev" ]]; then
+            echo "::error::Pull requests must target the dev branch."
+            exit 1
+          fi
+
   build-and-test:
+    needs: validate-target-branch
+    if: always() && (github.event_name == 'push' || needs.validate-target-branch.result == 'success')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code

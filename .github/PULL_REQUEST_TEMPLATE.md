@@ -1,3 +1,5 @@
+<!-- Set the pull request base branch to dev. CI rejects other targets. -->
+
 ## Summary
 
 <!-- What changed and why? -->

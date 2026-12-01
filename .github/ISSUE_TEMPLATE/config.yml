@@ -1,7 +1,7 @@
 blank_issues_enabled: false
 contact_links:
   - name: Contribution guide
-    url: https://github.com/blue-stellar/blue-core/blob/main/CONTRIBUTING.md
+    url: https://github.com/blue-stellar/blue-core/blob/dev/CONTRIBUTING.md
     about: Read setup instructions and contribution expectations.
   - name: Security vulnerability report
     url: https://github.com/blue-stellar/blue-core/security/advisories/new
