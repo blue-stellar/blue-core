@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Contribution guide
+    url: https://github.com/blue-stellar/blue-core/blob/main/CONTRIBUTING.md
+    about: Read setup instructions and contribution expectations.
+  - name: Security vulnerability report
+    url: https://github.com/blue-stellar/blue-core/security/advisories/new
+    about: Report security issues privately. Do not use a public issue.
+  - name: Usage questions
+    url: https://github.com/blue-stellar/blue-core/issues/new?template=question.yml
+    about: Ask for help using this repository.

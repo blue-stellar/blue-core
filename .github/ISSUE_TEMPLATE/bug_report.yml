@@ -1,0 +1,35 @@
+name: Bug report
+description: Report a reproducible bug in this repository
+title: "bug: "
+body:
+  - type: markdown
+    attributes:
+      value: Please search existing issues first. Do not include secrets or private vulnerability details here; use SECURITY.md for security reports.
+  - type: input
+    id: version
+    attributes:
+      label: Package version or commit
+      placeholder: 0.1.0 or commit SHA
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the behavior and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps or minimal reproduction
+      placeholder: Include the smallest example that reproduces the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Runtime, operating system, browser, network, and relevant versions.
+    validations:
+      required: false
