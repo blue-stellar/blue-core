@@ -9,6 +9,8 @@ import {
   ConnectorNotFoundError,
   WalletRejectedError,
   BlueError,
+  NetworkError,
+  SimulationFailedError,
 } from './errors.js';
 import type {
   BlueClientConfig,
@@ -23,7 +25,10 @@ import type {
 } from './types.js';
 import { ensureTrustline, prependTrustlineIfMissing } from './trustline.js';
 import { withFeeSponsorship } from './fee-bump.js';
-import { simulateAndParse } from './simulate.js';
+import { simulateAndParse, isSorobanTransaction } from './simulate.js';
+
+const DEFAULT_CONFIRMATION_TIMEOUT_MS = 60_000;
+const DEFAULT_POLL_INTERVAL_MS = 1_000;
 
 export class BlueClient {
   private config: BlueClientConfig;
@@ -140,7 +145,9 @@ export class BlueClient {
   }
 
   async simulate(tx: Transaction | string): Promise<SimulationResult> {
-    return simulateAndParse(tx, this.rpcServer, this.getNetworkPassphrase());
+    return simulateAndParse(tx, this.rpcServer, this.getNetworkPassphrase(), {
+      account: this.activeAccount?.address,
+    });
   }
 
   async withFeeSponsorship(
@@ -156,11 +163,17 @@ export class BlueClient {
   }
 
   async sendTransaction(params: SendTransactionParams): Promise<SendTransactionResult> {
-    if (!this.activeConnector) {
+    const connector = this.activeConnector;
+    if (!connector) {
       throw new WalletRejectedError('No wallet connector is currently active. Call connect() first.');
     }
+    const passphrase = this.getNetworkPassphrase();
 
-    let tx = TransactionBuilder.fromXDR(params.xdr, this.getNetworkPassphrase()) as Transaction;
+    const parsed = TransactionBuilder.fromXDR(params.xdr, passphrase);
+    if (!(parsed instanceof Transaction)) {
+      throw new BlueError('sendTransaction expects an inner transaction, not a fee-bump envelope.', 'INVALID_TRANSACTION');
+    }
+    let tx = parsed;
 
     // 1. Pre-flight trustline resolution if requested
     if (params.autoPrependTrustline) {
@@ -169,61 +182,89 @@ export class BlueClient {
         assetCode: params.autoPrependTrustline.assetCode,
         assetIssuer: params.autoPrependTrustline.assetIssuer,
       });
-
-      tx = prependTrustlineIfMissing(tx, checkResult, this.getNetworkPassphrase());
+      tx = prependTrustlineIfMissing(tx, checkResult, passphrase);
     }
 
-    // 2. Simulate transaction & extract balance diffs
+    const isSoroban = isSorobanTransaction(tx);
+    const isPasskey = connector.type === 'passkey';
+    const shouldSponsor =
+      params.sponsor === true ||
+      typeof params.sponsor === 'object' ||
+      (params.sponsor !== false && (!!this.config.sponsorUrl || !!this.config.sponsorSigner));
+
+    if (isPasskey && !shouldSponsor) {
+      // A contract account cannot sign the envelope; a relayer must be its source.
+      throw new BlueError(
+        'Passkey accounts need fee sponsorship: configure sponsorUrl or sponsorSigner with a relayer ' +
+          'that signs as the transaction source.',
+        'PASSKEY_REQUIRES_SPONSOR'
+      );
+    }
+
+    // 2. Simulate, extract balance diffs, and apply Soroban resources/auth/fees
     let balanceDiffs: SimulationResult['balanceDiffs'] = [];
     if (!params.skipSimulation) {
-      const simResult = await this.simulate(tx);
-      balanceDiffs = simResult.balanceDiffs;
+      const sim = await simulateAndParse(tx, this.rpcServer, passphrase, {
+        account: this.activeAccount?.address,
+      });
+      balanceDiffs = sim.balanceDiffs;
+      if (isSoroban && sim.rawSimulation) {
+        tx = rpc.assembleTransaction(tx, sim.rawSimulation).build();
+      }
     }
 
-    // 3. Sign inner transaction with active connector
-    const signedInnerXdr = await this.activeConnector.signTransaction(tx.toXDR(), {
-      networkPassphrase: this.getNetworkPassphrase(),
-    });
+    // 3. Sign with active connector. Wallets sign the envelope; passkeys sign
+    //    their Soroban auth entries, after which resources are re-estimated
+    //    because __check_auth adds cost.
+    let signedInnerXdr = await connector.signTransaction(tx.toXDR(), { networkPassphrase: passphrase });
+    if (isPasskey && isSoroban) {
+      const signedTx = TransactionBuilder.fromXDR(signedInnerXdr, passphrase) as Transaction;
+      const resim = await this.rpcServer.simulateTransaction(signedTx);
+      if (rpc.Api.isSimulationError(resim)) {
+        throw new SimulationFailedError([resim.error], resim);
+      }
+      signedInnerXdr = rpc.assembleTransaction(signedTx, resim).build().toXDR();
+    }
 
     // 4. Fee-bump sponsorship if enabled
     let finalTxXdr = signedInnerXdr;
-    const shouldSponsor = params.sponsor === true || (params.sponsor !== false && (!!this.config.sponsorUrl || !!this.config.sponsorSigner));
-
     if (shouldSponsor) {
       const sponsorOpts = typeof params.sponsor === 'object' ? params.sponsor : undefined;
       finalTxXdr = await this.withFeeSponsorship(signedInnerXdr, sponsorOpts);
     }
 
     // 5. Submit transaction to RPC
-    const finalTx = TransactionBuilder.fromXDR(finalTxXdr, this.getNetworkPassphrase());
+    const finalTx = TransactionBuilder.fromXDR(finalTxXdr, passphrase);
     const sendResponse = await this.rpcServer.sendTransaction(finalTx);
 
     if (sendResponse.status === 'ERROR') {
       const errMsg = sendResponse.errorResult?.toXDR('base64') || 'Unknown error';
-      throw new BlueError(`Transaction submission failed: ${errMsg}`);
+      throw new BlueError(`Transaction submission failed: ${errMsg}`, 'SUBMISSION_FAILED', sendResponse);
     }
-
-    const txHash = sendResponse.hash;
+    if (sendResponse.status === 'TRY_AGAIN_LATER') {
+      throw new NetworkError('The network is congested and did not accept the transaction. Try again.', sendResponse);
+    }
+    // PENDING and DUPLICATE both mean the transaction is in flight.
 
     // 6. Poll for ledger finality
-    let status: 'SUCCESS' | 'FAILED' | 'PENDING' = 'PENDING';
+    const txHash = sendResponse.hash;
+    let status: SendTransactionResult['status'] = 'PENDING';
     let ledger: number | undefined;
     let resultMetaXdr: string | undefined;
 
-    const maxAttempts = 15;
-    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const timeoutMs = params.timeoutMs ?? this.config.confirmationTimeoutMs ?? DEFAULT_CONFIRMATION_TIMEOUT_MS;
+    const pollMs = this.config.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS;
+    const deadline = Date.now() + timeoutMs;
+    while (true) {
       const txStatus = await this.rpcServer.getTransaction(txHash);
-      if (txStatus.status === 'SUCCESS') {
-        status = 'SUCCESS';
+      if (txStatus.status === 'SUCCESS' || txStatus.status === 'FAILED') {
+        status = txStatus.status;
         ledger = txStatus.ledger;
         resultMetaXdr = txStatus.resultMetaXdr?.toXDR('base64');
         break;
-      } else if (txStatus.status === 'FAILED') {
-        status = 'FAILED';
-        resultMetaXdr = txStatus.resultMetaXdr?.toXDR('base64');
-        break;
       }
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      if (Date.now() + pollMs > deadline) break;
+      await new Promise((resolve) => setTimeout(resolve, pollMs));
     }
 
     return {
