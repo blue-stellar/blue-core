@@ -49,6 +49,8 @@ export interface BalanceDiff {
   issuer?: string;
   delta: string;
   direction: 'IN' | 'OUT' | 'NEUTRAL';
+  /** Token contract (C...) that emitted the transfer, for Soroban token movements. */
+  contractId?: string;
   from?: string;
   to?: string;
 }
@@ -61,7 +63,8 @@ export interface SimulationResult {
     memoryBytes: string;
   };
   balanceDiffs: BalanceDiff[];
-  rawSimulation: rpc.Api.SimulateTransactionResponse;
+  /** Absent for classic-only transactions, which are not sent to RPC. */
+  rawSimulation?: rpc.Api.SimulateTransactionResponse;
   transactionData?: xdr.SorobanTransactionData;
   events?: string[];
 }
